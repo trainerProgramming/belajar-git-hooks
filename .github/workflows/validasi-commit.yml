@@ -1,0 +1,46 @@
+name: Validasi Pesan Commit
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  cek-pesan-commit:
+    name: Periksa Format Conventional Commits
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ambil semua pesan commit di PR ini
+        run: |
+          BASE=${{ github.event.pull_request.base.sha }}
+          HEAD=${{ github.event.pull_request.head.sha }}
+          git log "$BASE..$HEAD" --format="%s" > pesan_commit.txt
+          echo "=== Daftar pesan commit yang akan diperiksa ==="
+          cat pesan_commit.txt
+
+      - name: Validasi format setiap pesan commit
+        run: |
+          POLA="^(feat|fix|docs|style|refactor|test|chore)(\(.+\))?: .{5,}"
+          GAGAL=0
+          while IFS= read -r pesan; do
+            if ! echo "$pesan" | grep -qE "$POLA"; then
+              echo "GAGAL: '$pesan'"
+              GAGAL=1
+            else
+              echo "OK   : '$pesan'"
+            fi
+          done < pesan_commit.txt
+          if [ "$GAGAL" -eq 1 ]; then
+            echo ""
+            echo "ERROR: Ada pesan commit yang tidak valid!"
+            echo "Format yang benar: tipe: deskripsi"
+            echo "Contoh: feat: menambahkan halaman login"
+            exit 1
+          fi
+          echo "Semua pesan commit valid!"
